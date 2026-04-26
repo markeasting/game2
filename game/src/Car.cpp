@@ -189,16 +189,16 @@ Car::Car(PhysicsHandler& phys): m_phys(phys) {
     });
 
     // Material skyMaterial = Material(ref<Shader>("SkyBox"));
-    Ref<CubeMapTexture> skyTexture = ref<CubeMapTexture>();
-    skyTexture->loadCubemap({
-        "assets/texture/skybox/right.jpg",
-        "assets/texture/skybox/left.jpg",
-        "assets/texture/skybox/bottom.jpg",
-        "assets/texture/skybox/top.jpg",
-        "assets/texture/skybox/front.jpg",
-        "assets/texture/skybox/back.jpg"
-    });
-    phongMaterial.assignTexture(skyTexture, "u_cubemap");
+    // Ref<CubeMapTexture> skyTexture = ref<CubeMapTexture>();
+    // skyTexture->loadCubemap({
+    //     "assets/texture/skybox/right.jpg",
+    //     "assets/texture/skybox/left.jpg",
+    //     "assets/texture/skybox/bottom.jpg",
+    //     "assets/texture/skybox/top.jpg",
+    //     "assets/texture/skybox/front.jpg",
+    //     "assets/texture/skybox/back.jpg"
+    // });
+    // phongMaterial.assignTexture(skyTexture, "u_cubemap");
 
     Material shadowMaterial = Material(basicShader, {
         { "u_opacity", uniform(1.0f) },

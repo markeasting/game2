@@ -109,11 +109,13 @@ public:
      * @brief Assign (add) a texture to the material.
      * @param texture The OpenGL texture ID.
      * @param textureUnit Texture unit, e.g. GL_TEXTURE0
+     * @param target The OpenGL target, e.g. GL_TEXTURE_2D or GL_TEXTURE_CUBE_MAP.
      * @param uniform The name of the uniform of the sampler in the shader.
      */
     void setTexture(
         const std::string& uniform,
         GLenum textureUnit,
+        GLenum target,
         GLuint texture
     );
 

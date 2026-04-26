@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gameobject/GameObject.h"
+#include "gfx/CubeMapTexture.h"
 #include "phys/PhysicsHandler.h"
 #include "phys/RigidBody.h"
 
@@ -140,6 +141,31 @@ public:
         for (auto& wheel : m_wheels) {
             wheel->m_damping = damping;
         }
+    }
+
+    void setCubemap(
+        int texture
+        // const Ref<CubeMapTexture>& cubemap
+    ) {
+        auto mesh = m_body->getComponent<Mesh>();
+        auto mat = mesh->m_material;
+
+        // mat->bind(false);
+        // const auto& uni = mat->getUniform<int>("u_cubemap", true);
+
+        // // uni->set((int) (textureUnit - GL_TEXTURE0));
+        // uni->set(0);
+        // uni->bind(); // Also uploads the value to the shader.
+
+        // glActiveTexture(GL_TEXTURE0);
+        // glBindTexture(GL_TEXTURE_CUBE_MAP, texture);
+
+        mat->setTexture(
+            "u_cubemap",
+            GL_TEXTURE0,
+            GL_TEXTURE_CUBE_MAP,
+            texture
+        );
     }
 
 // private:

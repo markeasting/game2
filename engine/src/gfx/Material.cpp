@@ -1,6 +1,7 @@
 
 #include "gfx/Material.h"
 #include "common/gl.h"
+#include "gfx/CubeMapTexture.h"
 #include "gfx/Shader.h"
 
 #include <string>
@@ -46,12 +47,19 @@ void Material::assignTexture(
     Ref<Texture> texture, 
     const std::string& uniform
 ) {
-    this->setUniform(uniform, (int) textures.size());
-
     /* @TODO this doesn't work, most textures have alpha but aren't *actually* transparent. */
     /** Maybe just set `transparent` manually. */
     // if (texture->m_format == GL_RGBA)
     //     transparent = true;
+
+    // check if textures have the same ID
+    for (const auto& tex : textures) {
+        if (tex->getId() == texture->getId()) {
+            return; // already added
+        }
+    }
+
+    this->setUniform(uniform, (int) textures.size());
 
     textures.push_back(texture);
 }
@@ -69,15 +77,27 @@ void Material::assignTexture(
 void Material::setTexture(
     const std::string& uniform,
     GLenum textureUnit,
+    GLenum target,
     GLuint texture
 ) {
-    const auto& uni = getUniform<int>(uniform, true);
+    // printf("[Material] Binding texture %d to unit %d\n", texture, textureUnit);
+    
+    // glActiveTexture(textureUnit);
+    // glBindTexture(target, texture);
+    
+    // const auto& uni = getUniform<int>(uniform, true);
+    // // uni->set((int) textureUnit);
+    // uni->set((int) (textureUnit - GL_TEXTURE0));
+    // uni->bind(); // Also uploads the value to the shader.
 
-    uni->set((int) (textureUnit - GL_TEXTURE0));
-    uni->bind(); // Also uploads the value to the shader.
+    // CHECK_GL_ERROR_THROW();
 
-    glActiveTexture(textureUnit);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    assignTexture(
+        target == GL_TEXTURE_CUBE_MAP 
+            ? ref<CubeMapTexture>(texture)
+            : ref<Texture>(texture), 
+        uniform
+    );
 }
 
 void Material::bind(bool bindTextures) const {

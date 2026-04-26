@@ -4,6 +4,7 @@
 #include "common/gl.h"
 
 #include "component/Camera.h"
+#include "component/CubeMapCamera.h"
 #include "component/Mesh.h"
 #include "gfx/RenderPass.h"
 
@@ -47,6 +48,11 @@ public:
 	void draw(
 		std::vector<Ref<Mesh>> meshes, 
 		Ref<Camera> camera
+	);
+
+	void drawCubemap(
+		std::vector<Ref<Mesh>> meshes, 
+		Ref<CubeMapCamera> cubemapCamera
 	);
 
 	/**

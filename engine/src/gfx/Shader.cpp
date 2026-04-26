@@ -162,6 +162,8 @@ void Shader::initialize() {
     m_program = createProgram(m_vertexShaderPath, m_fragmentShaderPath);
     uniformLocationCache.clear(); // It'll rebuild the cache as needed
 
+    // glObjectLabel(GL_PROGRAM, m_program, -1, (m_vertexShaderPath + m_fragmentShaderPath).c_str());
+
     printf("[Shader] Shader program refreshed.\n");
 }
 

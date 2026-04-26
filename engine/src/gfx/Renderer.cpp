@@ -79,18 +79,25 @@ void Renderer::setSize(
     }
 }
 
-void Renderer::draw(std::vector<Ref<Mesh>> meshes, Ref<Camera> camera) {
+void Renderer::draw(
+    std::vector<Ref<Mesh>> meshes, 
+    Ref<Camera> camera
+) {
 
     assert(camera != nullptr);
 
     /* static, evaluated only once */
-    static bool useRenderpass = m_config.useRenderpass && !m_renderPasses.empty();
+    bool useRenderpass = m_config.useRenderpass && !m_renderPasses.empty();
 
     if (useRenderpass) {
         camera->m_frameBuffer.bind();
+    } else {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST); 
+    glEnable(GL_CULL_FACE);
     
     /* Draw opaque meshes */
     for (auto const& mesh : meshes) {
@@ -99,10 +106,6 @@ void Renderer::draw(std::vector<Ref<Mesh>> meshes, Ref<Camera> camera) {
             continue;
 
         this->drawMesh(mesh, camera);
-
-        // @TODO check if unbinding VAO / shader / texture is required
-        // Or if it has any impact on performance
-        // mesh->unbind(); 
     }
 
     /* Draw transparent meshes - @todo sort back-to-front */
@@ -112,10 +115,6 @@ void Renderer::draw(std::vector<Ref<Mesh>> meshes, Ref<Camera> camera) {
             continue;
 
         this->drawMesh(mesh, camera);
-
-        // @TODO check if unbinding VAO / shader / texture is required
-        // Or if it has any impact on performance
-        // mesh->unbind(); 
     }
 
     if (useRenderpass) {
@@ -141,7 +140,11 @@ void Renderer::draw(std::vector<Ref<Mesh>> meshes, Ref<Camera> camera) {
                 ? camera->m_frameBuffer 
                 : m_renderPasses[i - 1]->m_frameBuffer;
 
-            renderPass->bind(camera->m_frameBuffer, prevPassBuffer);
+            renderPass->bind(
+                camera->m_frameBuffer, 
+                prevPassBuffer
+            );
+
             renderPass->draw(m_fullscreenQuad);
 
             CHECK_GL_ERROR_THROW();
@@ -165,19 +168,70 @@ void Renderer::draw(std::vector<Ref<Mesh>> meshes, Ref<Camera> camera) {
         );
 
         CHECK_GL_ERROR_THROW();
-
-        /* Reset state */
-        glEnable(GL_DEPTH_TEST); 
-        glEnable(GL_CULL_FACE);
     }
 
+    glBindFramebuffer(GL_FRAMEBUFFER, 0); // Unbind the framebuffer
+}
+
+void Renderer::drawCubemap(
+    std::vector<Ref<Mesh>> meshes, 
+    Ref<CubeMapCamera> camera
+) {
+
+    assert(camera != nullptr);
+
+    camera->m_frameBuffer.bind();
+    
+    // glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST); 
+    glEnable(GL_CULL_FACE);
+    
+    for (int i = 0; i < 6; ++i) {
+        camera->nextFace();
+
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        
+        CHECK_GL_ERROR_THROW();
+
+        /* Draw opaque meshes */
+        for (auto const& mesh : meshes) {
+            if (mesh->m_material->transparent)
+                continue;
+
+            this->drawMesh(mesh, camera);
+        }
+
+        /* Draw transparent meshes - @todo sort back-to-front */
+        for (auto const& mesh : meshes) {
+            if (!mesh->m_material->transparent)
+                continue;
+
+            this->drawMesh(mesh, camera);
+        }
+    }
+
+    /* Blit the final render pass to the default frame buffer */
+    const auto& finalRenderBuffer = camera->m_frameBuffer;
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, finalRenderBuffer.getId());
+    glReadBuffer(GL_COLOR_ATTACHMENT0); // Read from the first color attachment
+    
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0); // default framebuffer
+    glDrawBuffer(GL_BACK); // Write to BACK buffer - will cause GL_INVALID_OPERATION otherwise
+
+    glBlitFramebuffer(
+        0, 0, finalRenderBuffer.getWidth(), finalRenderBuffer.getHeight(), // src rect
+        0, 0, finalRenderBuffer.getWidth(), finalRenderBuffer.getHeight(), // dst rect
+        GL_COLOR_BUFFER_BIT,       // What data to copy 
+        GL_NEAREST                 // Filtering 
+    );
 }
 
 void Renderer::drawMesh(Ref<Mesh> mesh, Ref<Camera> camera) {
 
     // assert(mesh != nullptr);
     // assert(mesh->gameObject != nullptr && "Mesh must have a GameObject with a Transform component");
-
+    
     mesh->bind();
 
     auto transform = mesh->gameObject->tryGetComponent<Transform>();
@@ -243,6 +297,13 @@ void Renderer::drawMesh(Ref<Mesh> mesh, Ref<Camera> camera) {
         glDrawElements(GL_TRIANGLES, mesh->m_geometry->m_indexBuffer->getCount(), GL_UNSIGNED_INT, 0);
     } else {
         glDrawArrays(GL_TRIANGLES, 0, mesh->m_geometry->m_vertexBuffer->getCount());
+    }
+
+    /* Reset state */
+    for (int i = 0; i < 6; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, 0); // Unbind any textures
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0); // Unbind any cubemaps
     }
 }
 

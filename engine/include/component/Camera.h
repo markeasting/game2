@@ -9,6 +9,7 @@ struct CameraSettings {
     float fov = 70.0f;          // Field of view in degrees
     float nearPlane = 0.01f;    // Near clipping plane
     float farPlane = 500.0f;    // Far clipping plane
+    bool isCubemap = false;     // Whether this camera is a cubemap camera
 };
 
 class Camera : public Component {
@@ -30,7 +31,7 @@ public:
     Camera(CameraSettings settings = {});
     ~Camera();
 
-    void setSize(
+    virtual void setSize(
         const int frameBufferWidth, 
         const int frameBufferHeight
     );

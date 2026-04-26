@@ -108,6 +108,11 @@ public:
         bool andBindUnbind = true
     );
 
+    const FboAttachment& addCubemapAttachment(
+        GLenum attachment,
+        bool andBindUnbind = true
+    );
+
     const FboAttachment& addDepthAttachment() {
         return addAttachment(
             GL_DEPTH_ATTACHMENT,

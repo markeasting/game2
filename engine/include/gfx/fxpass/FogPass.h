@@ -36,6 +36,7 @@ public:
         m_material->setTexture(
             "u_depth", 
             GL_TEXTURE1, 
+            GL_TEXTURE_2D,
             cameraBuffer.getDepthTexture()
         );
     }

@@ -21,6 +21,14 @@ public:
      */
     Texture(TextureSettings settings = {});
 
+    Texture(int texture) {
+        m_texture = texture;
+        m_settings = TextureSettings();
+        m_width = 0;
+        m_height = 0;
+        m_format = GL_RGB; // Default format
+    }
+
     ~Texture();
 
     /**

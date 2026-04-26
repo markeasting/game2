@@ -57,10 +57,10 @@ const FboAttachment& FrameBuffer::getAttachment(GLenum attachment) const {
     
     // GLenum attach = GL_COLOR_ATTACHMENT0 + attachment;
 
-    if (attachment < GL_COLOR_ATTACHMENT0 || attachment > GL_STENCIL_ATTACHMENT) {
-        printf("[FrameBuffer] Error: Attachment %d is out of range\n", attachment);
-        throw std::out_of_range("[FrameBuffer] ERR");
-    }
+    // if (attachment < GL_COLOR_ATTACHMENT0 || attachment > GL_STENCIL_ATTACHMENT) {
+    //     printf("[FrameBuffer] Error: Attachment %d is out of range\n", attachment);
+    //     throw std::out_of_range("[FrameBuffer] ERR");
+    // }
 
     if (m_attachments.count(attachment)) {
         return m_attachments.at(attachment);
@@ -114,21 +114,21 @@ const FboAttachment& FrameBuffer::addAttachment(
 
     /* Upload data */
     glTexImage2D(
-        GL_TEXTURE_2D,
+        fboAttachment.target,
         0,
-        internalformat, 
+        fboAttachment.internalformat, 
         m_width, 
         m_height, 
         0, 
-        format,
-        type, 
+        fboAttachment.format,
+        fboAttachment.type, 
         nullptr
     );
 
     /* Attach the texture to the framebuffer */
     glFramebufferTexture2D(
-        GL_FRAMEBUFFER, // could also be GL_DRAW_ or GL_READ_
-        attachment,     // GL_COLOR_ATTACHMENT0,
+        GL_FRAMEBUFFER,             // could also be GL_DRAW_ or GL_READ_
+        fboAttachment.attachment,   // GL_COLOR_ATTACHMENT0,
         GL_TEXTURE_2D,
         fboAttachment.texture,
         0
@@ -154,6 +154,87 @@ const FboAttachment& FrameBuffer::addAttachment(
     return m_attachments[attachment];
 }
 
+const FboAttachment& FrameBuffer::addCubemapAttachment(
+    GLenum attachment,
+    bool andBindUnbind
+) {
+    assert(m_attachments.find(attachment) == m_attachments.end() && 
+        "Attachment already exists in FrameBuffer.");
+
+    if (andBindUnbind) 
+        glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+
+    FboAttachment fboAttachment = {
+        .attachment = attachment,
+        .target = GL_TEXTURE_CUBE_MAP,
+        .texture = 0, // Will be set after glGenTextures
+        .level = 0,
+        .internalformat = GL_RGB,
+        .format = GL_RGB,
+        .type = GL_UNSIGNED_BYTE
+    };
+
+    glGenTextures(1, &fboAttachment.texture);
+
+    /* Bind */
+    glBindTexture(GL_TEXTURE_CUBE_MAP, fboAttachment.texture);
+
+    /* Params */
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    /* Anisotropic filtering */
+    // GLfloat max_anisotropy;
+    // glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &max_anisotropy);
+    // glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, std::min(max_anisotropy, 16.0f));
+
+    /* Upload data */
+    for (unsigned int i = 0; i < 6; ++i) {
+        glTexImage2D(
+            GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, // fboAttachment.target + i
+            0,
+            GL_RGB, // fboAttachment.internalformat, 
+            m_width, 
+            m_height, 
+            0, 
+            GL_RGB, // fboAttachment.format,
+            GL_UNSIGNED_BYTE, // fboAttachment.type, 
+            nullptr
+        );
+    }
+
+    /* Attach the texture to the framebuffer */
+    glFramebufferTexture2D(
+        GL_FRAMEBUFFER,             // could also be GL_DRAW_ or GL_READ_
+        fboAttachment.attachment,   // GL_COLOR_ATTACHMENT0,
+        GL_TEXTURE_CUBE_MAP_POSITIVE_X + 0, // Attach to the first face
+        fboAttachment.texture,
+        0
+    );
+
+    /* @todo maybe increment automatically, ie. GL_COLOR_ATTACHMENT0++ */
+    m_attachments[attachment] = fboAttachment;
+
+    /* Only add 'color' attachments to glDrawBuffers() */
+    if (attachment < GL_DEPTH_ATTACHMENT) {
+        m_drawBufferAttachments.push_back(fboAttachment.attachment);
+    }
+
+    glDrawBuffers(m_drawBufferAttachments.size(), m_drawBufferAttachments.data());
+
+    if (andBindUnbind) {
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    CHECK_GL_ERROR_THROW();
+
+    return m_attachments[attachment];
+}
+
 void FrameBuffer::setSize(
     const GLsizei width, 
     const GLsizei height
@@ -168,20 +249,41 @@ void FrameBuffer::setSize(
         throw std::runtime_error("No color attachments found in FrameBuffer.");
     }
 
+    CHECK_GL_ERROR_THROW();
+
     /* Update all FBO attachments */
     for (const auto& [unit, attachment] : m_attachments) {
-        glBindTexture(GL_TEXTURE_2D, attachment.texture);
-        glTexImage2D(
-            attachment.target,
-            attachment.level, 
-            attachment.internalformat, 
-            width, 
-            height,
-            0,
-            attachment.format,
-            attachment.type,
-            nullptr
-        );
+        glBindTexture(attachment.target, attachment.texture);
+
+        if (attachment.target == GL_TEXTURE_CUBE_MAP) {
+            for (unsigned int i = 0; i < 6; ++i) {
+                glTexImage2D(
+                    GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 
+                    attachment.level, 
+                    attachment.internalformat, 
+                    width, 
+                    height,
+                    0,
+                    attachment.format,
+                    attachment.type,
+                    nullptr
+                );
+            }
+        } else {
+            glTexImage2D(
+                attachment.target,
+                attachment.level, 
+                attachment.internalformat, 
+                width, 
+                height,
+                0,
+                attachment.format,
+                attachment.type,
+                nullptr
+            );
+        }
+
+        CHECK_GL_ERROR_THROW();
     }
 
     /* Attach the rbo to the depth and stencil attachment of the framebuffer */
@@ -206,6 +308,7 @@ void FrameBuffer::setSize(
 
 void FrameBuffer::bind() const {
     glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+    glViewport(0, 0, m_width, m_height);
 
     /* Render to all attached render targets */
     /* Note: the state of glDrawBuffers is stored by the FBO */

@@ -9,6 +9,7 @@ class CubeMapTexture : public Texture {
 public: 
 
     CubeMapTexture() = default;
+    CubeMapTexture(int texture) : Texture(texture) {};
     CubeMapTexture(const std::array<std::string, 6>& faces);
 
     /**

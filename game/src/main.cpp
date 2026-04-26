@@ -1,7 +1,9 @@
 #include <SDL2/SDL.h>
 #include <SDL_scancode.h>
 
+#include "common/gl.h"
 #include "common/ref.h"
+#include "component/CubeMapCamera.h"
 #include "core/Window.h"
 #include "util/VectorMath.h"
 
@@ -92,6 +94,8 @@ int main() {
         /* Scene / hierarchy */
         std::vector<Ref<GameObject>> gameObjects;
         
+        ////////////////////////////////////////////////////////////////////////
+
         auto cameraObject = ref<GameObject>("Camera", std::vector<Ref<Component>>{
             ref<Camera>(),
             ref<CameraController>()
@@ -110,6 +114,37 @@ int main() {
             window.getFrameBufferWidth(),
             window.getFrameBufferHeight()
         );
+
+        ////////////////////////////////////////////////////////////////////////
+
+        // auto cameraObject2 = ref<GameObject>("Camera2", std::vector<Ref<Component>>{
+        //     ref<Camera>()
+        // });
+
+        // gameObjects.push_back(cameraObject2);
+        
+        // cameraObject2->m_transform->setPosition({ 2.0f, 1.0f, 5.0f });
+
+        // auto camera2 = cameraObject2->getComponent<Camera>();
+
+        // camera2->setSize(
+        //     window.getFrameBufferWidth(),
+        //     window.getFrameBufferHeight()
+        // );
+
+        ////////////////////////////////////////////////////////////////////////
+
+        auto cubemapCameraObject = ref<GameObject>("CubemapCamera", std::vector<Ref<Component>>{
+            ref<CubeMapCamera>(),
+        });
+
+        gameObjects.push_back(cubemapCameraObject);
+        
+        // cubemapCameraObject->m_transform->setPosition({ 0.0f, 2.0f, 5.0f });
+
+        auto cubemapCamera = cubemapCameraObject->getComponent<CubeMapCamera>();
+        cubemapCamera->setSize(0, 0);
+        //////////////////////////////////////////////////////////////////////
 
         auto colorShader = ref<Shader>("Color");
 
@@ -201,6 +236,7 @@ int main() {
         auto car = Car(phys);
         auto& player = car;
         auto carBody = car.m_body->getComponent<RigidBody>();
+        car.setCubemap(skyTexture->getId());
         // phys.add(car.m_body->getComponent<RigidBody>());
 
         gameObjects.push_back(car.m_body);
@@ -229,6 +265,12 @@ int main() {
             prevTime = time;
             time = SDL_GetTicks() / 1000.0f;
             dt = time - prevTime;
+
+            // Lock framerate to 30fps 
+            // if (dt < 1.0f / 30.0f) {
+            //     SDL_Delay((1.0f / 30.0f - dt) * 1000);
+            //     dt = 1.0f / 30.0f;
+            // }
             
             /* Event polling */
             while (SDL_PollEvent(&e)) {
@@ -337,8 +379,21 @@ int main() {
                 obj->update(time, dt);
             }
 
+            cubemapCamera->gameObject->m_transform->setPosition(
+                cameraObject->m_transform->getPosition()
+            );
+
+            // renderer.drawCubemap(meshes, cubemapCamera);
+            // car.setCubemap(cubemapCamera->getTexture());
+            // car.setCubemap(skyTexture->getId());
+            
             renderer.draw(meshes, camera);
-            // renderer.clear(); // used internally in Renderer::render()
+            // renderer.draw(meshes, camera);
+            // renderer.draw(meshes, camera);
+            // renderer.draw(meshes, camera);
+
+            // std::cout << glm::to_string(camera->m_viewMatrix) << std::endl;
+            // std::cout << glm::to_string(camera2->m_viewMatrix) << std::endl;
 
             /* GUI */
             ImGui_ImplOpenGL3_NewFrame();
@@ -362,26 +417,26 @@ int main() {
             ImGui::Checkbox("Free cam", &camController->m_enableFreeCam);
             ImGui::SliderFloat("Camera speed", &camController->m_speed, 0.1f, 10.0f);
             
-            ImGui::Separator();
+            // ImGui::Separator();
 
-            auto grip = player.m_wheels[0]->m_grip;
-            if (ImGui::SliderFloat("Grip", &grip, 0.0f, 2000.0f)) {
-                car.setGrip(grip);
-            }
+            // auto grip = player.m_wheels[0]->m_grip;
+            // if (ImGui::SliderFloat("Grip", &grip, 0.0f, 2000.0f)) {
+            //     car.setGrip(grip);
+            // }
 
-            auto stiffness = player.m_wheels[0]->m_stiffness;
-            if (ImGui::SliderFloat("Stiffness", &stiffness, 1000.0f, 20000.0f)) {
-                car.setSpringStiffness(stiffness);
-            }
+            // auto stiffness = player.m_wheels[0]->m_stiffness;
+            // if (ImGui::SliderFloat("Stiffness", &stiffness, 1000.0f, 20000.0f)) {
+            //     car.setSpringStiffness(stiffness);
+            // }
 
-            auto damping = player.m_wheels[0]->m_damping;
-            if (ImGui::SliderFloat("Damping", &damping, 0.0f, 1000.0f)) {
-                car.setDamping(damping);
-            }
+            // auto damping = player.m_wheels[0]->m_damping;
+            // if (ImGui::SliderFloat("Damping", &damping, 0.0f, 1000.0f)) {
+            //     car.setDamping(damping);
+            // }
 
-            ImGui::Separator();
-            auto colorUni = colorMaterial2.getUniform<vec4>("u_color");
-            ImGui::ColorEdit4("Color", &colorUni->m_value[0], ImGuiColorEditFlags_HDR);
+            // ImGui::Separator();
+            // auto colorUni = colorMaterial2.getUniform<vec4>("u_color");
+            // ImGui::ColorEdit4("Color", &colorUni->m_value[0], ImGuiColorEditFlags_HDR);
 
             ImGui::End();
             ImGui::Render();

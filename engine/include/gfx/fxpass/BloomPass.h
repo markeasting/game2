@@ -95,12 +95,12 @@ public:
         m_pingpong2.setSize(width, height);
     }
 
-    void bind(
-        const FrameBuffer& cameraBuffer,
-        const FrameBuffer& prevPassBuffer
-    ) override {
-        RenderPass::bind(cameraBuffer, prevPassBuffer);
-    }
+    // void bind(
+    //     const FrameBuffer& cameraBuffer,
+    //     const FrameBuffer& prevPassBuffer
+    // ) override {
+    //     RenderPass::bind(cameraBuffer, prevPassBuffer);
+    // }
 
     void draw(
         Mesh& fullscreenQuad
@@ -153,6 +153,7 @@ public:
         m_compositeMaterial->setTexture(
             "u_readBuffer", 
             GL_TEXTURE0, 
+            GL_TEXTURE_2D,
             m_frameBuffer.getTexture()
         );
 
@@ -160,6 +161,7 @@ public:
         m_compositeMaterial->setTexture(
             "u_bloomBuffer", 
             GL_TEXTURE1, 
+            GL_TEXTURE_2D,
             pingpongBuffers[!horizontal]
         );
 
